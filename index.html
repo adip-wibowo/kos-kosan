@@ -406,15 +406,15 @@
       confirm(message, onYes) {
         this.openModal('Konfirmasi', `
           <div class="space-y-4">
-            <p class="text-sm text-slate-700">${Util.escapeHTML(message)}</p>
+            <p class="text-sm text-slate-600">${Util.escapeHTML(message)}</p>
             <div class="flex justify-end gap-2">
-              <button onclick="UI.closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold">Batal</button>
-              <button id="btn-confirm-yes" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold">Ya, Lanjutkan</button>
+              <button type="button" onclick="UI.closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">Batal</button>
+              <button type="button" id="btn-confirm-yes" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold">Ya, Lanjutkan</button>
             </div>
           </div>
         `);
         document.getElementById('btn-confirm-yes').onclick = async () => {
-          UI.closeModal();
+          this.closeModal();
           await onYes();
         };
       }
@@ -427,13 +427,15 @@
      */
     const DEFAULT_SETTINGS = {
       kosName: 'KosKas Offline',
-      kosAddress: 'Jl. Contoh No. 12, Makassar',
+      kosAddress: 'Jl. Contoh No. 123, Makassar',
       kosPhone: '081234567890',
       bankInfo: 'BCA 1234567890 a.n. Pemilik Kos',
-      dailyPenalty: 5000,
+      dailyPenalty: 10000,
       reminderDaysBefore: 3,
-      tplReminder: 'Halo {nama}, pengingat sewa {kos} Kamar {kamar} periode {periode} sebesar {sisa} (incl. denda {denda}) jatuh tempo pada {jatuh_tempo}. Pembayaran ke: {rekening}. Terima kasih.',
-      tplReceipt: 'Terima kasih {nama}! Pembayaran sewa {kos} Kamar {kamar} periode {periode} sebesar {dibayar} pada {tanggal} telah kami terima. Status: {status}.'
+      tplReminder: 'Halo {nama}, pengingat tagihan sewa *{kos}* Kamar {kamar} periode {periode} sebesar {sisa} (jatuh tempo {jatuh_tempo}). Mohon transfer ke {rekening}. Terima kasih!',
+      tplReceipt: 'Halo {nama}, terima kasih! Pembayaran sewa *{kos}* Kamar {kamar} periode {periode} sebesar {dibayar} pada {tanggal} telah kami terima. Status: *{status}*.',
+      activationCode: '',
+      activationExpiry: ''
     };
 
     const NAV_ITEMS = [
@@ -442,15 +444,16 @@
       { id: 'bills', label: 'Tagihan', icon: 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z' },
       { id: 'cashflow', label: 'Buku Kas', icon: 'M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z' },
       { id: 'reports', label: 'Laporan', icon: 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z' },
-      { id: 'settings', label: 'Pengaturan', icon: 'M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z' }
+      { id: 'settings', label: 'Pengaturan', icon: 'M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065zM15 12a3 3 0 11-6 0 3 3 0 016 0z' }
     ];
 
     /**
      * =========================================================================
-     * 5. APLIKASI UTAMA (App Controller)
+     * 5. APLIKASI UTAMA (App)
      * =========================================================================
      */
     const App = {
+      ACTIVATION_SECRET: 'KOSKAS-PRO-2026-MKS',
       view: 'dashboard',
       rooms: [],
       tenants: [],
@@ -468,15 +471,117 @@
         reportMonth: Util.currentPeriod()
       },
 
-      // Secret key untuk validasi kode aktivasi unik per ID Perangkat (samakan dengan keygen.html)
-      ACTIVATION_SECRET: 'KOSKAS-PRO-2026-MKS',
-
       async init() {
-        document.getElementById('header-date').textContent = Util.formatDateID(Util.todayISO());
-        await DB.initDB();
-        await this.loadAll();
-        const isActive = await this.checkActivation();
-        if (!isActive) return;
+        try {
+          document.getElementById('header-date').textContent = Util.formatDateID(Util.todayISO());
+          await DB.initDB();
+          await this.loadAll();
+          const isActive = await this.checkActivation();
+          if (isActive) {
+            this.renderNav();
+            this.navigate('dashboard');
+            this.setupPWA();
+            this.checkBrowserNotification();
+          }
+        } catch (err) {
+          UI.toast('Gagal memuat aplikasi: ' + err.message, 'error');
+        }
+      },
+
+      getDeviceId() {
+        let id = localStorage.getItem('koskas_device_id');
+        if (!id) {
+          id = 'DEV-' + Math.random().toString(36).slice(2, 8).toUpperCase();
+          localStorage.setItem('koskas_device_id', id);
+        }
+        return id;
+      },
+
+      // Menghasilkan kode aktivasi unik berbasis ID Perangkat & tag kadaluarsa (YYYYMMDD atau LIFE)
+      generateCodeForDevice(deviceId, expTag = 'LIFE') {
+        const raw = `${deviceId.trim().toUpperCase()}::${expTag}::${this.ACTIVATION_SECRET}`;
+        let h1 = 0xdeadbeef ^ raw.length;
+        let h2 = 0x41c6ce57 ^ raw.length;
+        for (let i = 0; i < raw.length; i++) {
+          const ch = raw.charCodeAt(i);
+          h1 = Math.imul(h1 ^ ch, 2654435761);
+          h2 = Math.imul(h2 ^ ch, 1597334677);
+        }
+        h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+        h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+        const part1 = (h1 >>> 0).toString(36).toUpperCase().padStart(4, '0').slice(0, 4);
+        const part2 = (h2 >>> 0).toString(36).toUpperCase().padStart(4, '0').slice(0, 4);
+        return `KOS-${expTag}-${part1}-${part2}`;
+      },
+
+      validateActivationCode(code) {
+        const clean = String(code || '').trim().toUpperCase();
+        const match = clean.match(/^KOS-(LIFE|\d{8})-([A-Z0-9]{4})-([A-Z0-9]{4})$/);
+        if (!match) return { valid: false, reason: 'Format kode aktivasi tidak valid.' };
+        const expTag = match[1];
+        const expected = this.generateCodeForDevice(this.getDeviceId(), expTag);
+        if (clean !== expected) {
+          return { valid: false, reason: 'Kode aktivasi tidak cocok dengan ID Perangkat ini.' };
+        }
+        if (expTag !== 'LIFE') {
+          const today = Util.todayISO().replaceAll('-', '');
+          if (today > expTag) {
+            const expFmt = `${expTag.slice(6, 8)}/${expTag.slice(4, 6)}/${expTag.slice(0, 4)}`;
+            return { valid: false, reason: `Kode aktivasi sudah kadaluarsa pada ${expFmt}.`, expired: true };
+          }
+          return {
+            valid: true,
+            expDate: `${expTag.slice(0, 4)}-${expTag.slice(4, 6)}-${expTag.slice(6, 8)}`
+          };
+        }
+        return { valid: true, expDate: 'LIFE' };
+      },
+
+      async checkActivation() {
+        const saved = await DB.getData('settings', 'activationStatus');
+        const savedCode = await DB.getData('settings', 'activationCode');
+        const gate = document.getElementById('activation-gate');
+        if (saved && saved.value === 'active' && savedCode) {
+          const res = this.validateActivationCode(savedCode.value);
+          if (res.valid) {
+            gate.classList.add('hidden');
+            return true;
+          }
+          const errEl = document.getElementById('activation-error');
+          errEl.textContent = res.reason;
+          errEl.classList.remove('hidden');
+        }
+        document.getElementById('device-id-label').textContent = this.getDeviceId();
+        gate.classList.remove('hidden');
+        return false;
+      },
+
+      async submitActivation(e) {
+        e.preventDefault();
+        const input = document.getElementById('activation-input');
+        const errEl = document.getElementById('activation-error');
+        const code = input.value.trim().toUpperCase();
+        const res = this.validateActivationCode(code);
+
+        if (!res.valid) {
+          errEl.textContent = res.reason;
+          errEl.classList.remove('hidden');
+          input.classList.add('border-rose-500');
+          return;
+        }
+
+        errEl.classList.add('hidden');
+        input.classList.remove('border-rose-500');
+        await DB.updateData('settings', { key: 'activationStatus', value: 'active' });
+        await DB.updateData('settings', { key: 'activationCode', value: code });
+        await DB.updateData('settings', { key: 'activationExpiry', value: res.expDate });
+        await DB.updateData('settings', { key: 'activatedAt', value: Util.todayISO() });
+
+        document.getElementById('activation-gate').classList.add('hidden');
+        const msg = res.expDate === 'LIFE'
+          ? 'Aplikasi aktif Seumur Hidup!'
+          : `Aplikasi aktif s.d. ${Util.formatDateID(res.expDate)}`;
+        UI.toast(msg);
         this.renderNav();
         this.navigate('dashboard');
         this.setupPWA();
@@ -555,6 +660,7 @@
         UI.confirm('Reset status aktivasi pada perangkat ini? Anda perlu memasukkan kode lagi untuk membuka aplikasi.', async () => {
           await DB.deleteData('settings', 'activationStatus');
           await DB.deleteData('settings', 'activationCode');
+          await DB.deleteData('settings', 'activationExpiry');
           await DB.deleteData('settings', 'activatedAt');
           location.reload();
         });
@@ -1504,7 +1610,8 @@
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 class="font-bold text-slate-900 text-sm">Status Lisensi / Aktivasi</h3>
-              <p class="text-xs text-emerald-700 font-medium mt-0.5">✅ Aktif (${Util.escapeHTML(s.activationCode || 'PRO')}) • ID Perangkat: <span class="font-mono">${this.getDeviceId()}</span></p>
+              <p class="text-xs text-emerald-700 font-medium mt-0.5">✅ Aktif (${Util.escapeHTML(s.activationCode || 'PRO')}) • Masa aktif: <strong>${s.activationExpiry === 'LIFE' ? 'Seumur Hidup' : Util.formatDateID(s.activationExpiry)}</strong></p>
+              <p class="text-[11px] text-slate-500 mt-0.5">ID Perangkat: <span class="font-mono">${this.getDeviceId()}</span></p>
             </div>
             <button onclick="App.resetActivation()" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold">Reset Aktivasi</button>
           </div>
