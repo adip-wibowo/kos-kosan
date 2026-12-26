@@ -163,6 +163,20 @@
             class="w-full px-4 py-3 rounded-xl border border-slate-300 text-center font-mono text-sm uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-teal-600">
         </div>
         <p id="activation-error" class="hidden text-xs text-rose-600 font-medium text-center">Kode aktivasi tidak valid. Periksa kembali kode Anda.</p>
+        <div id="activation-expired-box" class="hidden rounded-xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-900 space-y-2">
+          <p class="font-bold text-amber-900">🔄 Perpanjang Masa Aktif</p>
+          <p>Silakan transfer sebesar <strong>Rp 99.000</strong> ke:</p>
+          <div class="bg-white/80 border border-amber-200 rounded-lg px-3 py-2 font-mono text-[11px] text-slate-800">
+            <div>Bank: <strong>BNI</strong></div>
+            <div>Rekening: <strong>0605483220</strong></div>
+            <div>A.n.: <strong>Adip Dwiwibowo</strong></div>
+          </div>
+          <p>Jika sudah transfer, konfirmasi ke WhatsApp <strong>082225526881</strong> untuk mendapatkan kode aktivasi baru.</p>
+          <a id="activation-wa-link" href="https://wa.me/6282225526881" target="_blank" rel="noopener"
+            class="block w-full text-center py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition">
+            Konfirmasi via WhatsApp
+          </a>
+        </div>
         <button type="submit" class="w-full py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-bold transition shadow-sm">
           Aktifkan Sekarang
         </button>
@@ -541,36 +555,55 @@
         const saved = await DB.getData('settings', 'activationStatus');
         const savedCode = await DB.getData('settings', 'activationCode');
         const gate = document.getElementById('activation-gate');
+        const expBox = document.getElementById('activation-expired-box');
+        const devId = this.getDeviceId();
+        document.getElementById('device-id-label').textContent = devId;
+        this.updateExpiredWALink(devId);
+
         if (saved && saved.value === 'active' && savedCode) {
           const res = this.validateActivationCode(savedCode.value);
           if (res.valid) {
             gate.classList.add('hidden');
+            if (expBox) expBox.classList.add('hidden');
             return true;
           }
           const errEl = document.getElementById('activation-error');
           errEl.textContent = res.reason;
           errEl.classList.remove('hidden');
+          if (expBox) expBox.classList.toggle('hidden', !res.expired);
         }
-        document.getElementById('device-id-label').textContent = this.getDeviceId();
         gate.classList.remove('hidden');
         return false;
+      },
+
+      updateExpiredWALink(devId) {
+        const link = document.getElementById('activation-wa-link');
+        if (!link) return;
+        const msg = `Halo Admin, saya sudah transfer Rp 99.000 ke Rek BNI 0605483220 a.n Adip Dwiwibowo untuk perpanjangan kode aktivasi KosKas Offline.\n\nID Perangkat: ${devId}`;
+        link.href = `https://wa.me/6282225526881?text=${encodeURIComponent(msg)}`;
       },
 
       async submitActivation(e) {
         e.preventDefault();
         const input = document.getElementById('activation-input');
         const errEl = document.getElementById('activation-error');
+        const expBox = document.getElementById('activation-expired-box');
         const code = input.value.trim().toUpperCase();
         const res = this.validateActivationCode(code);
 
         if (!res.valid) {
           errEl.textContent = res.reason;
           errEl.classList.remove('hidden');
+          if (expBox) {
+            expBox.classList.toggle('hidden', !res.expired);
+            if (res.expired) this.updateExpiredWALink(this.getDeviceId());
+          }
           input.classList.add('border-rose-500');
           return;
         }
 
         errEl.classList.add('hidden');
+        if (expBox) expBox.classList.add('hidden');
         input.classList.remove('border-rose-500');
         await DB.updateData('settings', { key: 'activationStatus', value: 'active' });
         await DB.updateData('settings', { key: 'activationCode', value: code });
