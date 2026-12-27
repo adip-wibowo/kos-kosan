@@ -556,10 +556,12 @@
         const savedCode = await DB.getData('settings', 'activationCode');
         const gate = document.getElementById('activation-gate');
         const expBox = document.getElementById('activation-expired-box');
+        const errEl = document.getElementById('activation-error');
         const devId = this.getDeviceId();
         document.getElementById('device-id-label').textContent = devId;
         this.updateExpiredWALink(devId);
 
+        // 1. Jika sudah aktivasi dengan kode, validasi kode tersebut
         if (saved && saved.value === 'active' && savedCode) {
           const res = this.validateActivationCode(savedCode.value);
           if (res.valid) {
@@ -567,11 +569,38 @@
             if (expBox) expBox.classList.add('hidden');
             return true;
           }
-          const errEl = document.getElementById('activation-error');
           errEl.textContent = res.reason;
           errEl.classList.remove('hidden');
           if (expBox) expBox.classList.toggle('hidden', !res.expired);
+          gate.classList.remove('hidden');
+          return false;
         }
+
+        // 2. Belum aktivasi kode -> cek/mulai Trial otomatis 7 hari sejak pertama dibuka
+        let trialStartRow = await DB.getData('settings', 'trialStartedAt');
+        if (!trialStartRow || !trialStartRow.value) {
+          const startISO = Util.todayISO();
+          await DB.updateData('settings', { key: 'trialStartedAt', value: startISO });
+          trialStartRow = { key: 'trialStartedAt', value: startISO };
+          this.settings.trialStartedAt = startISO;
+        }
+
+        const startDate = new Date(trialStartRow.value + 'T00:00:00');
+        const todayDate = new Date(Util.todayISO() + 'T00:00:00');
+        const usedDays = Math.floor((todayDate - startDate) / 86400000);
+        const remainingDays = 7 - usedDays;
+
+        if (remainingDays > 0) {
+          gate.classList.add('hidden');
+          if (expBox) expBox.classList.add('hidden');
+          this.settings.trialDaysLeft = remainingDays;
+          return true;
+        }
+
+        // 3. Masa trial 7 hari sudah habis -> kunci & tampilkan info transfer
+        errEl.textContent = 'Masa percobaan gratis 7 hari telah berakhir. Silakan lakukan aktivasi penuh.';
+        errEl.classList.remove('hidden');
+        if (expBox) expBox.classList.remove('hidden');
         gate.classList.remove('hidden');
         return false;
       },
@@ -1575,7 +1604,10 @@
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 class="font-bold text-slate-900 text-sm">Status Lisensi / Aktivasi</h3>
-              <p class="text-xs text-emerald-700 font-medium mt-0.5">✅ Aktif (${Util.escapeHTML(s.activationCode || 'PRO')}) • Masa aktif: <strong>${s.activationExpiry === 'LIFE' ? 'Seumur Hidup' : Util.formatDateID(s.activationExpiry)}</strong></p>
+              ${s.activationCode
+                ? `<p class="text-xs text-emerald-700 font-medium mt-0.5">✅ Aktif (${Util.escapeHTML(s.activationCode)}) • Masa aktif: <strong>${s.activationExpiry === 'LIFE' ? 'Seumur Hidup' : Util.formatDateID(s.activationExpiry)}</strong></p>`
+                : `<p class="text-xs text-amber-700 font-medium mt-0.5">🎁 Mode Trial Gratis • Sisa <strong>${s.trialDaysLeft ?? 0} hari</strong> lagi</p>`
+              }
               <p class="text-[11px] text-slate-500 mt-0.5">ID Perangkat: <span class="font-mono">${this.getDeviceId()}</span></p>
             </div>
             <button onclick="App.resetActivation()" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold">Reset Aktivasi</button>
